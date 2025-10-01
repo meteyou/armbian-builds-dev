@@ -114,6 +114,7 @@ jobs:
   build-armbian:
     name: Armbian
     needs: [setup, release]
+    if: ${{ needs.setup.outputs.configfiles-armbian != '[]' && needs.setup.outputs.configfiles-armbian != '' }}
     runs-on: ubuntu-22.04-arm
     strategy:
       fail-fast: false
@@ -184,6 +185,15 @@ jobs:
           file: ./build/output/images/*.txt
           draft: true
 
+  check-armbian:
+    name: Check Armbian Build
+    needs: [ build-armbian ]
+    if: ${{ needs.build-armbian.result == 'success' || needs.build-armbian.result == 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
   build-orangepi:
     name: Orangepi
     needs: [ setup, release ]
@@ -247,14 +257,18 @@ jobs:
           file: ./build/output/images/*.sha256
           draft: true
 
+  check-orangepi:
+    name: Check OrangePi Build
+    needs: [ build-orangepi ]
+    if: ${{ needs.build-orangepi.result == 'success' || needs.build-orangepi.result == 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
   finish:
     name: Finish BuildTrain
-    needs: [release, build-armbian, build-orangepi]
-    if: |
-      !cancelled() &&
-      needs.release.result == 'success' &&
-      needs.build-armbian.result == 'success' &&
-      (needs.build-orangepi.result == 'success' || needs.build-orangepi.result == 'skipped')
+    needs: [release, check-armbian, check-orangepi]
     runs-on: ubuntu-latest
     steps:
       - name: Publish Release
